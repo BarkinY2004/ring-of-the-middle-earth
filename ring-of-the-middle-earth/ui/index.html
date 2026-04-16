@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ring of the Middle Earth</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Ring of the Middle Earth</h1>
+    <p class="sub">Vanilla UI + SSE — set your side query param: <code>?side=light</code> or <code>?side=dark</code></p>
+  </header>
+  <main>
+    <section id="map-panel">
+      <object data="/MiddleEarthMap.svg" type="image/svg+xml" aria-label="Middle-earth map"></object>
+    </section>
+    <section id="controls">
+      <p><label>playerId query default: <code>?playerId=light</code> / <code>dark</code></label></p>
+      <button id="btn-start">POST /game/start</button>
+      <button id="btn-state">GET /game/state</button>
+      <button id="btn-end-turn">POST /game/end-turn</button>
+      <button id="btn-available">GET /orders/available</button>
+      <button id="btn-routes">GET /analysis/routes</button>
+      <button id="btn-intercept">GET /analysis/intercept</button>
+      <p><label>unitId <input id="unit-id" type="text" value="ring-bearer" /></label></p>
+      <p>Order JSON <button id="btn-order">POST /order</button></p>
+      <textarea id="order-json" rows="6" cols="72">{"orderType":"ASSIGN_ROUTE","playerId":"light","unitId":"ring-bearer","turn":1,"pathIds":["shire-to-bree"]}</textarea>
+      <pre id="out"></pre>
+    </section>
+    <section id="events">
+      <h2>SSE /events</h2>
+      <pre id="sse-log"></pre>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

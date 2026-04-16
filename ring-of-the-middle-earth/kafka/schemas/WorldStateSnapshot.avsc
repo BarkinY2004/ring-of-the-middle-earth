@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "WorldStateSnapshot",
+  "namespace": "rotr.game",
+  "fields": [
+    {"name": "turn", "type": "int"},
+    {"name": "regionsJson", "type": "string"},
+    {"name": "unitsJson", "type": "string"},
+    {"name": "timestamp", "type": "long"}
+  ]
+}

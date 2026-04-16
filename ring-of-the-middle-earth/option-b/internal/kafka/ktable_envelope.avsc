@@ -1,0 +1,8 @@
+{
+  "type": "record",
+  "name": "KTableJsonEnvelope",
+  "namespace": "rotr.game",
+  "fields": [
+    { "name": "json", "type": "string" }
+  ]
+}

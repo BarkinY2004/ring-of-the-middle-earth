@@ -1,0 +1,200 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  # Three brokers so replication-factor=3 matches the term project rubric (Part 2 §9).
+  kafka1:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka1
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "9101:9101"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+
+  kafka2:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka2
+    depends_on:
+      - zookeeper
+    ports:
+      - "9093:9093"
+      - "9102:9102"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:29092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+
+  kafka3:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka3
+    depends_on:
+      - zookeeper
+    ports:
+      - "9094:9094"
+      - "9103:9103"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:29092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.1
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+
+  topic-init:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        BS=kafka1:29092,kafka2:29092,kafka3:29092
+        sleep 18
+        # Part 2 §9 style retention: hot raw 1h; validated + KTable-style events 7d; session compact long-lived; ring/broadcast short.
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.orders.raw --partitions 3 --replication-factor 3 --config retention.ms=3600000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.orders.validated --partitions 6 --replication-factor 3 --config retention.ms=3600000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.events.unit --partitions 6 --replication-factor 3 --config retention.ms=604800000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.events.region --partitions 6 --replication-factor 3 --config retention.ms=604800000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.events.path --partitions 6 --replication-factor 3 --config retention.ms=604800000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.session --partitions 1 --replication-factor 3 --config cleanup.policy=compact --config retention.ms=-1
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.broadcast --partitions 1 --replication-factor 3 --config retention.ms=3600000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.ring.position --partitions 1 --replication-factor 3 --config retention.ms=3600000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.ring.detection --partitions 2 --replication-factor 3 --config retention.ms=3600000 --config cleanup.policy=delete
+        kafka-topics --bootstrap-server $$BS --create --if-not-exists --topic game.dlq --partitions 3 --replication-factor 3 --config retention.ms=604800000 --config cleanup.policy=delete
+        echo topics ready
+
+  streams:
+    build:
+      context: ./kafka/streams
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+      - topic-init
+      - schema-registry
+    environment:
+      BOOTSTRAP_SERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+
+  go-1:
+    build:
+      context: ./option-b
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+      - topic-init
+    environment:
+      INSTANCE_ID: go-1
+      KAFKA_ENGINE_LEADER: "true"
+      KAFKA_HYDRATE_ON_START: "true"
+      KAFKA_BOOTSTRAP: kafka1:29092,kafka2:29092,kafka3:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      HTTP_ADDR: :8080
+    volumes:
+      - ./config:/config:ro
+    expose:
+      - "8080"
+
+  go-2:
+    build:
+      context: ./option-b
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+      - topic-init
+    environment:
+      INSTANCE_ID: go-2
+      KAFKA_ENGINE_LEADER: "false"
+      KAFKA_BOOTSTRAP: kafka1:29092,kafka2:29092,kafka3:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      HTTP_ADDR: :8080
+    volumes:
+      - ./config:/config:ro
+    expose:
+      - "8080"
+
+  go-3:
+    build:
+      context: ./option-b
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka3
+      - topic-init
+    environment:
+      INSTANCE_ID: go-3
+      KAFKA_ENGINE_LEADER: "false"
+      KAFKA_BOOTSTRAP: kafka1:29092,kafka2:29092,kafka3:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      HTTP_ADDR: :8080
+    volumes:
+      - ./config:/config:ro
+    expose:
+      - "8080"
+
+  nginx:
+    image: nginx:1.25-alpine
+    depends_on:
+      - go-1
+      - go-2
+      - go-3
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ui:/usr/share/nginx/html/ui:ro
+      - ../MiddleEarthMap.svg:/usr/share/nginx/html/MiddleEarthMap.svg:ro

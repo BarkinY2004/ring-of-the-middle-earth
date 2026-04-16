@@ -1,0 +1,9 @@
+{
+  "type": "record",
+  "name": "KTableJsonEnvelope",
+  "namespace": "rotr.game",
+  "doc": "UTF-8 JSON string identical to the prior String serde value (spec Part 2 §10 Avro on KTable topics).",
+  "fields": [
+    { "name": "json", "type": "string" }
+  ]
+}
